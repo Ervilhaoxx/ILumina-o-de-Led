@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Iluminação LED</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .led-off {
+            background-color: #2d3748;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+        .led-on {
+            box-shadow: 0 0 20px 5px currentColor;
+            transition: all 0.3s ease;
+        }
+        .gradient-bg {
+            background: linear-gradient(135deg, #1a202c 0%, #2d3748 100%);
+        }
+        .control-panel {
+            backdrop-filter: blur(10px);
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen text-white font-sans flex flex-col items-center justify-center p-4">
+    <div class="text-center mb-8">
+        <h1 class="text-4xl font-bold mb-2">Sistema de Controle LED</h1>
+        <p class="text-xl text-gray-300">Controle avançado de iluminação residencial</p>
+    </div>
+
+    <div class="control-panel rounded-2xl p-8 w-full max-w-3xl border border-gray-700">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8">
+            <!-- LED Indicators -->
+            <div class="led-indicator flex flex-col items-center">
+                <div id="led1" class="w-16 h-16 rounded-full led-off mb-2" style="color: #ff3b30;"></div>
+                <span class="text-sm">LED Vermelho</span>
+            </div>
+            <div class="led-indicator flex flex-col items-center">
+                <div id="led2" class="w-16 h-16 rounded-full led-off mb-2" style="color: #34c759;"></div>
+                <span class="text-sm">LED Verde</span>
+            </div>
+            <div class="led-indicator flex flex-col items-center">
+                <div id="led3" class="w-16 h-16 rounded-full led-off mb-2" style="color: #007aff;"></div>
+                <span class="text-sm">LED Azul</span>
+            </div>
+            <div class="led-indicator flex flex-col items-center">
+                <div id="led4" class="w-16 h-16 rounded-full led-off mb-2" style="color: #ffcc00;"></div>
+                <span class="text-sm">LED Amarelo</span>
+            </div>
+        </div>
+
+        <!-- Brightness Control -->
+        <div class="mb-8">
+            <label for="brightness" class="block text-sm font-medium mb-2">Intensidade</label>
+            <input type="range" id="brightness" min="0" max="100" value="50" 
+                   class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
+            <div class="flex justify-between text-xs text-gray-400 mt-1">
+                <span>0%</span>
+                <span>25%</span>
+                <span>50%</span>
+                <span>75%</span>
+                <span>100%</span>
+            </div>
+        </div>
+
+        <!-- Color Picker -->
+        <div class="mb-8">
+            <label for="colorPicker" class="block text-sm font-medium mb-2">Cor Personalizada</label>
+            <div class="flex items-center">
+                <input type="color" id="colorPicker" value="#ff0000" class="w-12 h-12 cursor-pointer">
+                <div id="customLed" class="w-16 h-16 rounded-full led-off ml-4" style="color: #ff0000;"></div>
+            </div>
+        </div>
+
+        <!-- Preset Modes -->
+        <div class="mb-8">
+            <label class="block text-sm font-medium mb-2">Modos Predefinidos</label>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <button onclick="setMode('warm')" class="py-2 px-4 bg-yellow-600 hover:bg-yellow-700 rounded-lg text-sm">Luz Quente</button>
+                <button onclick="setMode('cool')" class="py-2 px-4 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm">Luz Fria</button>
+                <button onclick="setMode('rgb')" class="py-2 px-4 bg-gradient-to-r from-red-500 via-green-500 to-blue-500 hover:opacity-90 rounded-lg text-sm">RGB Cycle</button>
+                <button onclick="setMode('party')" class="py-2 px-4 bg-gradient-to-r from-purple-500 via-pink-500 to-red-500 hover:opacity-90 rounded-lg text-sm">Festa</button>
+            </div>
+        </div>
+
+        <!-- Individual Controls -->
+        <div class="grid grid-cols-2 gap-4">
+            <button onclick="toggleLED('led1')" class="py-3 px-4 bg-red-600 hover:bg-red-700 rounded-lg">Vermelho</button>
+            <button onclick="toggleLED('led2')" class="py-3 px-4 bg-green-600 hover:bg-green-700 rounded-lg">Verde</button>
+            <button onclick="toggleLED('led3')" class="py-3 px-4 bg-blue-600 hover:bg-blue-700 rounded-lg">Azul</button>
+            <button onclick="toggleLED('led4')" class="py-3 px-4 bg-yellow-600 hover:bg-yellow-700 rounded-lg">Amarelo</button>
+        </div>
+    </div>
+
+    <div class="mt-8 text-gray-400 text-sm text-center">
+        <p>Conecte-se a um controlador Arduino/Raspberry Pi para uso físico.</p>
+    </div>
+
+    <script>
+        // Estado dos LEDs
+        const leds = {
+            led1: false,
+            led2: false,
+            led3: false,
+            led4: false,
+            custom: false
+        };
+
+        // Elementos DOM
+        const brightnessSlider = document.getElementById('brightness');
+        const colorPicker = document.getElementById('colorPicker');
+        const customLed = document.getElementById('customLed');
+        let rgbInterval = null;
+        let brightness = 50;
+
+        // Configuração Inicial
+        brightnessSlider.addEventListener('input', (e) => {
+            brightness = e.target.value;
+            updateBrightness();
+        });
+
+        colorPicker.addEventListener('input', (e) => {
+            customLed.style.color = e.target.value;
+            if (leds.custom) {
+                customLed.classList.add('led-on');
+                customLed.style.backgroundColor = e.target.value;
+            }
+        });
+
+        // Funções de controle
+        function toggleLED(id) {
+            const ledElement = document.getElementById(id);
+            leds[id] = !leds[id];
+            
+            if (leds[id]) {
+                ledElement.classList.add('led-on');
+                ledElement.style.backgroundColor = ledElement.style.color;
+            } else {
+                ledElement.classList.remove('led-on');
+                ledElement.style.backgroundColor = '#2d3748';
+            }
+        }
+
+        function updateBrightness() {
+            const opacity = brightness / 100;
+            document.querySelectorAll('.led-on').forEach(led => {
+                if (led.style.backgroundColor) {
+                    const rgba = hexToRgb(led.style.backgroundColor);
+                    rgba.a = opacity;
+                    led.style.backgroundColor = `rgba(${rgba.r}, ${rgba.g}, ${rgba.b}, ${opacity})`;
+                }
+            });
+        }
+
+        function hexToRgb(hex) {
+            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result ? {
+                r: parseInt(result[1], 16),
+                g: parseInt(result[2], 16),
+                b: parseInt(result[3], 16)
+            } : {r: 0, g: 0, b: 0};
+        }
+
+        // Modos predefinidos
+        function setMode(mode) {
+            stopEffects();
+            
+            switch(mode) {
+                case 'warm':
+                    // Todos LEDs amarelos em 70% de intensidade
+                    resetLEDs();
+                    document.getElementById('led4').style.color = '#ffcc00';
+                    toggleLED('led4');
+                    brightnessSlider.value = 70;
+                    brightness = 70;
+                    updateBrightness();
+                    break;
+                    
+                case 'cool':
+                    // LEDs azuis e brancos
+                    resetLEDs();
+                    document.getElementById('led3').style.color = '#007aff';
+                    toggleLED('led3');
+                    brightnessSlider.value = 60;
+                    brightness = 60;
+                    updateBrightness();
+                    break;
+                    
+                case 'rgb':
+                    // Efeito de ciclo RGB
+                    resetLEDs();
+                    rgbInterval = setInterval(() => {
+                        const colors = ['#ff3b30', '#34c759', '#007aff', '#ffcc00', '#5856d6', '#ff2d55'];
+                        const randomColor = colors[Math.floor(Math.random() * colors.length)];
+                        
+                        resetLEDs();
+                        document.getElementById('led1').style.color = randomColor;
+                        toggleLED('led1');
+                    }, 1000);
+                    break;
+                    
+                case 'party':
+                    // Efeito de festa com múltiplos LEDs
+                    resetLEDs();
+                    rgbInterval = setInterval(() => {
+                        for (let i = 1; i <= 4; i++) {
+                            const colors = ['#ff3b30', '#34c759', '#007aff', '#ffcc00', '#5856d6', '#ff2d55'];
+                            const randomColor = colors[Math.floor(Math.random() * colors.length)];
+                            
+                            document.getElementById(`led${i}`).style.color = randomColor;
+                            
+                            if (Math.random() > 0.5) {
+                                if (!leds[`led${i}`]) toggleLED(`led${i}`);
+                            } else {
+                                if (leds[`led${i}`]) toggleLED(`led${i}`);
+                            }
+                        }
+                    }, 300);
+                    break;
+            }
+        }
+
+        function resetLEDs() {
+            stopEffects();
+            for (let i = 1; i <= 4; i++) {
+                const id = `led${i}`;
+                if (leds[id]) toggleLED(id);
+            }
+        }
+
+        function stopEffects() {
+            if (rgbInterval) {
+                clearInterval(rgbInterval);
+                rgbInterval = null;
+            }
+        }
+    </script>
+</body>
+</html>
